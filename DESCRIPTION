@@ -1,0 +1,23 @@
+Package: smpryqi
+Type: Package
+Title: Standardized Multi-Pest Resistance, Yield and Quality Index
+Version: 0.3.0
+Authors@R: c(
+    person("Praveen", "Kumar", role = c("aut", "cre"), email = "maintainer@example.org",
+           comment = "software developer"),
+    person("D.", "Purushotama Rao", role = "aut", comment = "index methodology"),
+    person("Routu", "Saritha", role = "aut"),
+    person("D.", "Adilakshmi", role = "aut"),
+    person("B. N. V. S. R.", "Ravikumar", role = "aut"))
+Description: Computes the hierarchical SMPRYQI selection index for sugarcane
+    genotypes: reverse-standardised pest traits aggregated into a multi-pest
+    index (SMPRI), forward-standardised cane and CCS yield with a target-based
+    fibre score aggregated into a yield-quality index (YQI), and their weighted
+    combination, by both Z-score and min-max pathways, with rank agreement and
+    weight-sensitivity checks.
+License: GPL-3
+Encoding: UTF-8
+Depends: R (>= 3.5)
+Imports: stats, utils
+Suggests: writexl
+LazyData: true

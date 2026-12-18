@@ -1,0 +1,6 @@
+export(smp_standardise)
+export(smp_means)
+export(smpryqi)
+export(smp_sensitivity)
+export(smp_export)
+S3method(print, smpryqi)

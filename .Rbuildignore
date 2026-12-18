@@ -1,0 +1,5 @@
+^dist$
+^validation$
+^FEASIBILITY_NOTE\.md$
+^REPLY_DRAFT\.txt$
+^README\.md$
