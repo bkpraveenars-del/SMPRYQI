@@ -3,4 +3,4 @@ bibentry(bibtype = "Manual",
   author = c(person("Praveen", "Kumar"), person("D.", "Purushotama Rao"),
              person("Routu", "Saritha"), person("D.", "Adilakshmi"),
              person("B. N. V. S. R.", "Ravikumar")),
-  year   = "2026", note = "R package version 0.3.0. The methods paper will be cited here once published.")
+  year   = "2026", note = "R package version 0.4.0. The methods paper will be cited here once published.")

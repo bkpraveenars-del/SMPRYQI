@@ -23,3 +23,14 @@ m2 <- smp_means(sugarcane_reps, "entry", tr); m2$trial <- ifelse(m2$entry <= 18,
 rt <- smpryqi(m2, trial = "trial")
 stopifnot(nrow(rt$scores) == 39, all(tapply(rt$scores$rank_MM, rt$scores$trial, max) == c(18, 21)))
 stopifnot(all.equal(rt$scores$SMPRYQI_MM[rt$scores$trial == "T2"], smpryqi(m2[m2$trial == "T2", ])$scores$SMPRYQI_MM))
+
+## plot method (v0.4.0)
+pdf(NULL)
+sel <- plot(res39 <- smpryqi(smp_means(sugarcane_reps, "entry",
+          c("esb","inb_inc","inb_int","si_inc","si_int","fibre","cy","ccs"))), SI = 15)
+stopifnot(nrow(sel) == round(39 * 0.15), sel$rank_MM[1] == 1)
+sel2 <- plot(res39, type = "strengths", pathway = "Z")
+stopifnot(nrow(sel2) == 6)
+st <- plot(rt)                                  # one panel per trial
+stopifnot(length(st) == 2, nrow(st$T1) == 3, nrow(st$T2) == 3)
+dev.off()

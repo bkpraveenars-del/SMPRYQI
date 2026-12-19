@@ -231,3 +231,133 @@ smp_export <- function(x, file) {
   utils::write.csv(sp, out[3], row.names = FALSE)
   invisible(out)
 }
+
+#' Plot SMPRYQI results
+#'
+#' \code{type = "index"} draws a circular plot in the style of the MTSI plot in
+#' the metan package: entries sit around a circle in rank order, the distance
+#' from the centre is the index (higher is better), the selected entries are
+#' drawn in red and the dashed circle marks the selection cut-off.
+#' \code{type = "strengths"} shows, for the selected entries, the six component
+#' scores (pest categories, cane yield, CCS yield, fibre), weighted as in the
+#' index, as stacked bars: on the MM pathway each bar's length equals the
+#' entry's SMPRYQI, so each entry's strengths and weaknesses are visible.
+#' With per-trial results, one panel is drawn per trial.
+#' @param x An "smpryqi" object.
+#' @param type "index" or "strengths".
+#' @param pathway "MM" (min-max, default) or "Z".
+#' @param SI Selection intensity in percent: the top SI\% of entries are selected.
+#' @param label Column used to label entries.
+#' @param ... Further arguments passed to the plotting functions.
+#' @return The selected entries, invisibly.
+#' @export
+plot.smpryqi <- function(x, type = c("index", "strengths"), pathway = c("MM", "Z"),
+                         SI = 15, label = "genotype", ...) {
+  type <- match.arg(type); pathway <- match.arg(pathway)
+  if (!is.numeric(SI) || SI <= 0 || SI > 100) stop("'SI' must be a percentage in (0, 100].")
+  s <- x$scores
+  if (!label %in% names(s)) label <- names(s)[1]
+  tr <- x$settings$trial
+  groups <- if (is.null(tr)) list(all = s) else split(s, s[[tr]])
+  if (length(groups) > 1) {
+    op <- graphics::par(mfrow = c(1, length(groups))); on.exit(graphics::par(op))
+  }
+  sel <- lapply(names(groups), function(g) {
+    d <- groups[[g]]
+    ttl <- if (is.null(tr)) "SMPRYQI" else paste0("SMPRYQI: ", g)
+    .smp_plot_one(d, type, pathway, SI, label, ttl, x$settings$w_pest, ...)
+  })
+  names(sel) <- names(groups)
+  invisible(if (length(sel) == 1) sel[[1]] else sel)
+}
+
+.smp_plot_one <- function(d, type, pathway, SI, label, main, w, ...) {
+  idx <- d[[paste0("SMPRYQI_", pathway)]]
+  n <- length(idx); k <- max(1, round(n * SI / 100))
+  o <- order(-idx); chosen <- o[seq_len(k)]
+  lab <- as.character(d[[label]])
+  rk <- integer(n); rk[o] <- seq_len(n)
+  red <- "#C0392B"; ink <- "#2B2B2B"; soft <- "#8C8C8C"
+  if (type == "index") {
+    rng <- range(idx); pad <- 0.18 * diff(rng)
+    r <- (idx - rng[1] + pad) / (diff(rng) + pad)          # worst entry kept off the centre
+    aa <- numeric(n); aa[o] <- pi / 2 - 2 * pi * (seq_len(n) - 1) / n
+    cut_r <- mean(c(r[o[k]], if (k < n) r[o[k + 1]] else r[o[k]]))
+    cut_v <- rng[1] - pad + cut_r * (diff(rng) + pad)
+    op <- graphics::par(mar = c(2.5, 1, 3.2, 1), xpd = NA, family = "sans")
+    on.exit(graphics::par(op))
+    graphics::plot(NA, xlim = c(-1.62, 1.62), ylim = c(-1.62, 1.62), asp = 1,
+                   axes = FALSE, xlab = "", ylab = "", ...)
+    graphics::title(main, adj = 0.5, font.main = 2, cex.main = 1.15, col.main = ink, line = 1.6)
+    th <- seq(0, 2 * pi, length.out = 361)
+    # selection zone: shaded annulus outside the cut-off
+    graphics::polygon(c(cos(th), rev(cut_r * cos(th))), c(sin(th), rev(cut_r * sin(th))),
+                      col = grDevices::adjustcolor(red, 0.07), border = NA)
+    rings <- pretty(c(rng[1] - pad, rng[2]), 4)
+    rings <- rings[rings > rng[1] - pad & rings <= rng[2]]
+    for (v in rings) {
+      rv <- (v - rng[1] + pad) / (diff(rng) + pad)
+      graphics::lines(rv * cos(th), rv * sin(th), col = "grey88", lwd = 0.8)
+      la <- pi / 2 + pi / n                                # between the last and first entry
+      graphics::text(rv * cos(la), rv * sin(la), format(v), cex = 0.5, col = soft, adj = c(1.1, -0.3))
+    }
+    graphics::lines(cos(th), sin(th), col = "grey75", lwd = 0.8)
+    graphics::lines(cut_r * cos(th), cut_r * sin(th), lty = 2, lwd = 1.3, col = red)
+    pal <- grDevices::hcl.colors(100, "Blues 3", rev = TRUE)
+    colp <- pal[pmax(1, ceiling(99 * (idx - rng[1]) / diff(rng)) + 1)]
+    isel <- seq_len(n) %in% chosen
+    graphics::segments(0, 0, r * cos(aa), r * sin(aa), col = ifelse(isel, grDevices::adjustcolor(red, 0.5), "grey90"),
+                       lwd = ifelse(isel, 1.6, 0.8))
+    graphics::points(r * cos(aa), r * sin(aa), pch = 21, bg = ifelse(isel, red, colp),
+                     col = "white", lwd = 1.2, cex = ifelse(isel, 1.9, 1.35))
+    graphics::text(r[isel] * cos(aa[isel]), r[isel] * sin(aa[isel]), rk[isel], cex = 0.5,
+                   col = "white", font = 2)
+    for (i in seq_len(n)) {                                  # srt takes one angle per call
+      right <- cos(aa[i]) >= -1e-9
+      graphics::text(1.07 * cos(aa[i]), 1.07 * sin(aa[i]), lab[i],
+                     cex = if (isel[i]) 0.66 else 0.58, font = if (isel[i]) 2 else 1,
+                     col = if (isel[i]) red else soft,
+                     srt = (if (right) aa[i] else aa[i] + pi) * 180 / pi, adj = if (right) 0 else 1)
+    }
+    graphics::text(0, -cut_r - 0.06, sprintf("cut-off %.3f", cut_v), cex = 0.55, col = red)
+    graphics::mtext(sprintf("%s pathway  |  selected: top %d of %d (SI %g%%)  |  farther out = higher index",
+                            if (pathway == "MM") "Min-max" else "Z-score", k, n, SI),
+                    side = 1, line = 0.6, cex = 0.62, col = soft)
+  } else {
+    m <- tolower(pathway)
+    comp <- c(ESB = paste0("P_ESB_", pathway), INB = paste0("P_INB_", pathway),
+              `Scale insect` = paste0("P_SI_", pathway), `Cane yield` = paste0("cy_", m),
+              `CCS yield` = paste0("ccs_", m), Fibre = paste0("fibre_", m))
+    M <- as.matrix(d[chosen, comp, drop = FALSE]); colnames(M) <- names(comp)
+    if (pathway == "Z") M <- M - min(M)                    # shift so the bars stack from zero
+    M <- sweep(M, 2, c(rep(w / 3, 3), rep((1 - w) / 3, 3)), `*`)  # weighted; MM bars sum to SMPRYQI
+    cols <- c("#7F1D1D", "#C2410C", "#F59E0B", "#1E3A8A", "#2563EB", "#7DD3FC")
+    tot <- rowSums(M); xmax <- max(tot) * 1.14
+    labs <- sprintf("%s  #%d", lab[chosen], rk[chosen])
+    op <- graphics::par(mar = c(7.2, max(4, 0.42 * max(nchar(labs)) + 1), 3.2, 1.2), family = "sans")
+    on.exit(graphics::par(op))
+    MM <- t(M[nrow(M):1, , drop = FALSE])
+    bp <- graphics::barplot(MM, horiz = TRUE, names.arg = rev(labs), las = 1, col = cols,
+                            border = "white", lwd = 1.2, space = 0.45, xlim = c(0, xmax),
+                            axes = FALSE, cex.names = 0.72, ...)
+    graphics::abline(v = pretty(c(0, xmax)), col = "grey92", lwd = 0.8)
+    graphics::barplot(MM, horiz = TRUE, names.arg = rev(labs), las = 1, col = cols,
+                      border = "white", lwd = 1.2, space = 0.45, xlim = c(0, xmax),
+                      axes = FALSE, cex.names = 0.72, add = TRUE, ...)
+    graphics::axis(1, at = pretty(c(0, xmax)), cex.axis = 0.75, col = soft, col.axis = ink, lwd = 0.8)
+    if (pathway == "MM") graphics::abline(v = mean(idx) , lty = 3, col = soft)
+    graphics::text(rev(tot) + 0.012 * xmax, bp, sprintf("%.3f", rev(tot)), adj = 0, cex = 0.68,
+                   col = ink, font = 2, xpd = NA)
+    graphics::title(main, font.main = 2, cex.main = 1.15, col.main = ink, line = 1.6)
+    graphics::mtext(if (pathway == "MM") "Weighted contribution to SMPRYQI (bar = index; dotted line = trial mean)"
+                    else "Weighted contribution (Z scores shifted to zero)",
+                    side = 1, line = 2.3, cex = 0.66, col = ink)
+    graphics::legend("bottom", inset = c(0, -0.47), xpd = NA, ncol = 2, bty = "n",
+                     legend = c(sprintf("Pest resistance (SMPRI, w = %.2f): ESB, INB, Scale insect", w),
+                                sprintf("Yield-quality (YQI, w = %.2f): Cane, CCS, Fibre", 1 - w)),
+                     text.col = c(cols[1], cols[4]), cex = 0.62, text.font = 2)
+    graphics::legend("bottom", inset = c(0, -0.36), xpd = NA, horiz = TRUE, bty = "n",
+                     legend = colnames(M), fill = cols, border = "white", cex = 0.62)
+  }
+  d[chosen, intersect(c(label, paste0("SMPRYQI_", pathway), paste0("rank_", pathway)), names(d))]
+}
